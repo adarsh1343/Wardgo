@@ -72,8 +72,8 @@ function TabButton({ meta, focused, onPress, onLongPress }: { meta: TabMeta; foc
   );
 }
 
-// SDK 57 passes `navigation` to custom tab bars. (SDK 58 replaces it with `emitter` + `navigateToTab`.)
-export function MemphisTabBar({ state, navigation }: BottomTabBarProps) {
+// SDK 58 passes `emitter` + `navigateToTab` to custom tab bars (SDK 57 passed `navigation`).
+export function MemphisTabBar({ state, emitter, navigateToTab }: BottomTabBarProps) {
   const { colors } = useTheme();
   const insets = useSafeAreaInsets();
   return (
@@ -98,13 +98,13 @@ export function MemphisTabBar({ state, navigation }: BottomTabBarProps) {
             meta={meta}
             focused={focused}
             onPress={() => {
-              const event = navigation.emit({ type: 'tabPress', target: route.key, canPreventDefault: true });
+              const event = emitter.emit({ type: 'tabPress', target: route.key, canPreventDefault: true });
               if (!focused && !event.defaultPrevented) {
                 Haptics.selectionAsync().catch(() => undefined);
-                navigation.navigate(route.name, route.params);
+                navigateToTab(route.key);
               }
             }}
-            onLongPress={() => navigation.emit({ type: 'tabLongPress', target: route.key })}
+            onLongPress={() => emitter.emit({ type: 'tabLongPress', target: route.key })}
           />
         );
       })}
