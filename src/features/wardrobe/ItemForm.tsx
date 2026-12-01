@@ -1,4 +1,5 @@
-import { router } from 'expo-router';
+import { router, useNavigation } from 'expo-router';
+import type { NativeStackNavigationProp } from 'expo-router/native-stack';
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { Pressable, ScrollView, Switch, View } from 'react-native';
 import { AppText } from '../../components/AppText';
@@ -101,12 +102,26 @@ export function ItemForm({ initial, initialImages, autoLaunch, submitLabel, onSu
     }
   };
 
+  // Open the picker only after this screen has finished presenting. If iOS presents
+  // it mid-transition, closing the picker also dismisses this screen and the photo is lost.
+  const navigation = useNavigation<NativeStackNavigationProp<Record<string, undefined>>>();
   useEffect(() => {
-    if (autoLaunch && !launched.current) {
+    if (!autoLaunch || launched.current) return;
+    const launch = () => {
+      if (launched.current) return;
       launched.current = true;
       addPhoto(autoLaunch);
-    }
-  }, [autoLaunch]);
+    };
+    const unsubscribe = navigation.addListener('transitionEnd', (e) => {
+      if (!e.data.closing) launch();
+    });
+    // Fallback in case the transition event never arrives (e.g. no animation).
+    const fallback = setTimeout(launch, 1000);
+    return () => {
+      unsubscribe();
+      clearTimeout(fallback);
+    };
+  }, [autoLaunch, navigation]);
 
   const pickSub = (key: string) => {
     const def = getSubcategory(key);

@@ -1,4 +1,4 @@
-import { type ReactNode, useState } from 'react';
+import { type ReactNode, useEffect, useRef, useState } from 'react';
 import { KeyboardAvoidingView, Modal, Platform, Pressable, ScrollView, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useTheme } from '../theme/ThemeProvider';
@@ -14,14 +14,26 @@ interface SheetProps {
   title: string;
   children: ReactNode;
   footer?: ReactNode;
+  /**
+   * Called once the sheet has fully closed. Open other modals, screens or system
+   * pickers from here: iOS mis-parents anything presented while the sheet is
+   * still animating out.
+   */
+  onDismissed?: () => void;
 }
 
 /** Bottom sheet built on RN Modal (works in Expo Go, no extra native deps). */
-export function Sheet({ visible, onClose, title, children, footer }: SheetProps) {
+export function Sheet({ visible, onClose, title, children, footer, onDismissed }: SheetProps) {
   const { colors, reduceMotion } = useTheme();
   const insets = useSafeAreaInsets();
+  // RN Modal reports the end of its close animation only on iOS; elsewhere, report it on close.
+  const wasVisible = useRef(visible);
+  useEffect(() => {
+    if (wasVisible.current && !visible && Platform.OS !== 'ios') onDismissed?.();
+    wasVisible.current = visible;
+  });
   return (
-    <Modal visible={visible} transparent animationType={reduceMotion ? 'fade' : 'slide'} onRequestClose={onClose}>
+    <Modal visible={visible} transparent animationType={reduceMotion ? 'fade' : 'slide'} onRequestClose={onClose} onDismiss={onDismissed}>
       <KeyboardAvoidingView behavior={Platform.OS === 'ios' ? 'padding' : undefined} style={{ flex: 1, justifyContent: 'flex-end' }}>
         <Pressable style={{ position: 'absolute', inset: 0, backgroundColor: colors.overlay }} onPress={onClose} accessibilityLabel="Close" accessibilityRole="button" />
         <View

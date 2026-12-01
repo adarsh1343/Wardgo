@@ -1,5 +1,5 @@
 import { router } from 'expo-router';
-import { useMemo, useState } from 'react';
+import { useMemo, useRef, useState } from 'react';
 import { FlatList, useWindowDimensions, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { AppText } from '../../components/AppText';
@@ -25,6 +25,12 @@ export default function WardrobeScreen() {
   const [filter, setFilter] = useState<WardrobeFilter>(DEFAULT_FILTER);
   const [filtersOpen, setFiltersOpen] = useState(false);
   const [addOpen, setAddOpen] = useState(false);
+  // Navigation queued by the add sheet; runs only after the sheet has fully closed.
+  const afterAddSheet = useRef<(() => void) | null>(null);
+  const closeAddSheetThen = (next: () => void) => {
+    afterAddSheet.current = next;
+    setAddOpen(false);
+  };
 
   const columns = width >= 900 ? 4 : width >= 600 ? 3 : 2;
   const gap = 12;
@@ -97,10 +103,19 @@ export default function WardrobeScreen() {
         }
       />
 
-      <Sheet visible={addOpen} onClose={() => setAddOpen(false)} title="Add a piece">
-        <Button label="Take a photo" icon="camera" onPress={() => { setAddOpen(false); router.push({ pathname: '/item/new', params: { source: 'camera' } }); }} />
-        <Button label="Choose from library" icon="gallery" variant="secondary" onPress={() => { setAddOpen(false); router.push({ pathname: '/item/new', params: { source: 'library' } }); }} />
-        <Button label="Add without a photo" variant="ghost" onPress={() => { setAddOpen(false); router.push('/item/new'); }} />
+      <Sheet
+        visible={addOpen}
+        onClose={() => setAddOpen(false)}
+        onDismissed={() => {
+          const next = afterAddSheet.current;
+          afterAddSheet.current = null;
+          next?.();
+        }}
+        title="Add a piece"
+      >
+        <Button label="Take a photo" icon="camera" onPress={() => closeAddSheetThen(() => router.push({ pathname: '/item/new', params: { source: 'camera' } }))} />
+        <Button label="Choose from library" icon="gallery" variant="secondary" onPress={() => closeAddSheetThen(() => router.push({ pathname: '/item/new', params: { source: 'library' } }))} />
+        <Button label="Add without a photo" variant="ghost" onPress={() => closeAddSheetThen(() => router.push('/item/new'))} />
         <AppText variant="small" muted>
           Tip: shoot each piece flat or on a hanger against a plain wall for the cleanest outfit previews.
         </AppText>
